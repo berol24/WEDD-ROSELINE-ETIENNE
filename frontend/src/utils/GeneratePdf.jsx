@@ -2,6 +2,7 @@ import jsPDF from 'jspdf';
 import QRCode from 'qrcode';
 import { getBilletCivility, getBilletLineText, MAX_BILLET_LINE_CHARS } from './invitePeople';
 import billetImg from '../assets/img/billet.png';
+import wishlistImg from '../assets/img/liste-mariage-roseline.png';
 
 const SRC_W = 1024;
 const SRC_H = 452;
@@ -120,6 +121,38 @@ const drawBilletCanvas = async (invite) => {
   return canvas;
 };
 
+const readFileDataUrl = async (url) => {
+  const response = await fetch(url);
+  const blob = await response.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+};
+
+const addWishlistPage = async (doc) => {
+  const dataUrl = await readFileDataUrl(wishlistImg);
+  const image = await loadImage(dataUrl);
+  doc.addPage('a4', 'portrait');
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = 6;
+  const maxW = pageW - margin * 2;
+  const maxH = pageH - margin * 2;
+  const ratio = image.naturalWidth / image.naturalHeight;
+  let width = maxW;
+  let height = width / ratio;
+  if (height > maxH) {
+    height = maxH;
+    width = height * ratio;
+  }
+  const x = (pageW - width) / 2;
+  const y = (pageH - height) / 2;
+  doc.addImage(dataUrl, 'PNG', x, y, width, height, undefined, 'NONE');
+};
+
 export const generateBilletPreviewUrl = async (invite) => {
   try {
     const canvas = await drawBilletCanvas(invite);
@@ -140,6 +173,7 @@ export const generatePdf = async (invite) => {
   try {
     const canvas = await drawBilletCanvas(invite);
     doc.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, PAGE_W, PAGE_H);
+    await addWishlistPage(doc);
     return doc.output('blob');
   } catch (err) {
     console.error('Erreur génération PDF avec image :', err);
